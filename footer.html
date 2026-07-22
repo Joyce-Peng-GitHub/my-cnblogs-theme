@@ -1,1 +1,110 @@
-<script>(function(){var r=document.documentElement,k='cnblogs-theme-mode',mq=matchMedia('(prefers-color-scheme: dark)');function a(m){var d=m==='dark'||m==='system'&&mq.matches;r.setAttribute('data-theme',d?'dark':'light');document.querySelectorAll('[data-theme-choice]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeChoice===m)})}var s=localStorage.getItem(k)||'system';a(s);document.querySelectorAll('[data-theme-choice]').forEach(function(b){b.onclick=function(){localStorage.setItem(k,b.dataset.themeChoice);a(b.dataset.themeChoice)}});if(mq.addEventListener)mq.addEventListener('change',function(){if((localStorage.getItem(k)||'system')==='system')a('system')});var p=document.querySelector('#cnblogs_post_body'),l=document.querySelector('#cn-toc-list');if(!p||!l)return;var h=p.querySelectorAll('h1,h2,h3,h4,h5,h6'),q=[];h.forEach(function(x,i){x.id=x.id||'cn-heading-'+(i+1);var z=document.createElement('li'),n=document.createElement('a');z.className='level-'+x.tagName.slice(1);n.href='#'+x.id;n.textContent=x.textContent.trim()||'未命名章节';z.appendChild(n);l.appendChild(z);q.push(n)});if(!h.length)document.querySelector('#cn-toc').style.display='none';var o=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)q.forEach(function(n){n.classList.toggle('is-active',n.hash==='#'+e.target.id)})})},{rootMargin:'-12% 0px -72% 0px'});h.forEach(function(x){o.observe(x)})})();</script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var themeKey = 'cnblogs-theme-mode';
+  var colorScheme = matchMedia('(prefers-color-scheme: dark)');
+
+  function applyTheme(mode) {
+    var isDark = mode === 'dark' || (mode === 'system' && colorScheme.matches);
+    root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    document.querySelectorAll('[data-theme-choice]').forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.themeChoice === mode);
+    });
+  }
+
+  applyTheme(localStorage.getItem(themeKey) || 'system');
+  document.querySelectorAll('[data-theme-choice]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      localStorage.setItem(themeKey, button.dataset.themeChoice);
+      applyTheme(button.dataset.themeChoice);
+    });
+  });
+  if (colorScheme.addEventListener) {
+    colorScheme.addEventListener('change', function () {
+      if ((localStorage.getItem(themeKey) || 'system') === 'system') applyTheme('system');
+    });
+  }
+
+  var post = document.querySelector('#cnblogs_post_body');
+  var toc = document.querySelector('#cn-toc');
+  var list = document.querySelector('#cn-toc-list');
+  if (!post || !toc || !list) return;
+
+  var headings = Array.prototype.slice.call(post.querySelectorAll('h1,h2,h3,h4,h5,h6'));
+  if (!headings.length) {
+    toc.style.display = 'none';
+    return;
+  }
+
+  var links = [];
+  var usedIds = Object.create(null);
+  headings.forEach(function (heading, index) {
+    var id = heading.id || 'cn-heading-' + (index + 1);
+    if (usedIds[id]) id = 'cn-heading-' + (index + 1);
+    heading.id = id;
+    usedIds[id] = true;
+
+    var item = document.createElement('li');
+    var link = document.createElement('a');
+    item.className = 'level-' + heading.tagName.slice(1);
+    link.href = '#' + encodeURIComponent(id);
+    link.textContent = heading.textContent.trim() || '未命名章节';
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      history.pushState(null, '', '#' + encodeURIComponent(id));
+      setActive(index);
+    });
+    item.appendChild(link);
+    list.appendChild(item);
+    links.push(link);
+  });
+
+  var activeIndex = -1;
+  function setActive(index) {
+    if (index === activeIndex) return;
+    activeIndex = index;
+    links.forEach(function (link, linkIndex) {
+      link.classList.toggle('is-active', linkIndex === index);
+      if (linkIndex === index) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+
+    var activeLink = links[index];
+    if (!activeLink) return;
+    var linkTop = activeLink.offsetTop;
+    var linkBottom = linkTop + activeLink.offsetHeight;
+    var visibleTop = toc.scrollTop + 38;
+    var visibleBottom = toc.scrollTop + toc.clientHeight - 12;
+    if (linkTop < visibleTop || linkBottom > visibleBottom) {
+      toc.scrollTop = Math.max(0, linkTop - toc.clientHeight / 2);
+    }
+  }
+
+  var scheduled = false;
+  function updateActiveHeading() {
+    scheduled = false;
+    var marker = Math.max(72, Math.min(160, window.innerHeight * 0.18));
+    var index = 0;
+    for (var i = 0; i < headings.length; i += 1) {
+      if (headings[i].getBoundingClientRect().top <= marker) index = i;
+      else break;
+    }
+    var pageBottom = window.scrollY + window.innerHeight;
+    var documentBottom = document.documentElement.scrollHeight;
+    if (pageBottom >= documentBottom - 2) index = headings.length - 1;
+    setActive(index);
+  }
+
+  function scheduleUpdate() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(updateActiveHeading);
+  }
+
+  window.addEventListener('scroll', scheduleUpdate, { passive: true });
+  window.addEventListener('resize', scheduleUpdate, { passive: true });
+  window.addEventListener('load', scheduleUpdate);
+  scheduleUpdate();
+})();
+</script>
